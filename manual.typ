@@ -31,7 +31,7 @@ Import the package and call `pill`, the only exported function:
   )
 
   ```typ
-  #import "@preview/pillole:0.1.0": pill
+  #import "@preview/pillole:0.2.0": pill
 
   A #pill("priority")[critical] item should be done first.
 
