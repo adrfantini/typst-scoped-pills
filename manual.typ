@@ -68,38 +68,21 @@ Also works with mixed scripts and scales correctly with text size: \
 
 = Known issues
 
-1. #pill("Sometimes", "the right side will go to a new line, breaking in the wrong spot! An example of that.", radius: 100%) \
-  The left or right cap (the rounded ends of the pill)
-  can be left hanging when a pill breaks at an unfortunate point.
-  This is a tricky one to solve, and if someone has a simple solution,
-  they are encouraged to contribute.
-  I have tried various approaches, including `sym.space.nobreak.narrow`, to no avail:
-  the cap still breaks to a new line (and adds a tiny bit of extra space)
-  instead of staying with its text.
-2. #pill(sym.arrow.l + "Left side is closer to edge", "than right side" + sym.arrow.r, radius: 100%) \
-  The spacing between the first cap and the text is slightly smaller than
-  between the text and the last cap.
-  This is because the text is shifted to the left into the left cap,
-  but the opposite cannot be done for the right cap without using `measure` or `place`:
-  moving the right cap closer to the text would overlap and hide it.
-  As far as I know, using `place` would work but would break the pill's natural flow and ability to break across lines for the right side.
-  The effect is more noticeable at larger radii.
-  Contributions for a simple fix are very welcome!
-3. #pill("mixing", [plain text and #raw("raw") leaves gaps]) \
-  Mixing different inline element types (regular text, `raw`, `math`, etc.)
-  inside a pill's value can leave visible gaps in the fill.
-  This is because the pill body uses Typst's `highlight()`,
-  which does not span seamlessly across heterogeneous text runs.
-  Plain `content` and `string` values render correctly;
-  only mixed-type content shows the artifact.
+1. If you copy text from the PDF you may get a few invisible extra characters
+  around each pill (`U+2800` for the caps). They're needed
+  to keep the caps on the same line as the text,
+  otherwise unexpected behavior happens near line breaks.
+2. #pill("math", $x^2$) Inline math doesn't work properly.
+  Equations are laid out as boxes, not text, so the highlight behind the pill skips them.
+  Fixing this would require some additional `measure` and I feel like it's not worth the complexity for a rare use case.
+3. Right-to-left text is not supported: the caps and the two halves end up on the wrong side.
+4. #pill("emoji", "✅") Colour emoji are a different size to text, so they
+  can cover the outline a little at the top (and sometimes also bottom).
 
 #pagebreak()
 
 = API Reference
 
-// Tidy parses the `///` doc-comments from lib.typ and renders the API.
-// `scope: (pill: pill)` makes `pill` available to the inline `example` blocks
-// in those doc-comments.
 #let module-docs = tidy.parse-module(
   read("lib.typ"),
   name: "pillole",

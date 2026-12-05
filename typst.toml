@@ -1,6 +1,6 @@
 [package]
 name = "pillole"
-version = "0.1.0"
+version = "0.2.0"
 entrypoint = "lib.typ"
 authors = ["Adriano Fantini <@adrfantini>"]
 license = "MIT"
@@ -9,4 +9,4 @@ repository = "https://github.com/adrfantini/typst-scoped-pills"
 keywords = ["label", "badge", "pill", "gitlab", "scoped-label"]
 categories = ["components"]
 compiler = "0.14.0"
-exclude = ["manual.typ", "manual.pdf"]
+exclude = ["manual.typ", "manual.pdf", "tests"]

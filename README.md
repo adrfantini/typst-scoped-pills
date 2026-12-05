@@ -32,3 +32,8 @@ examples, and the current known limitations.
 ## License
 
 MIT.
+
+## AI usage disclaimer
+
+Developed with the help of AI; especially in designing all the tests and fine-tuning the nitty-gritty details of the layout.
+The usage of the Braille blank character (U+2800) was a brilliant suggestion by AI as well.

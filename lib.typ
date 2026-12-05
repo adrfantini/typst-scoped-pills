@@ -36,6 +36,7 @@
   ///
   /// ```example
   /// #pill("env", "prod", secondary: 40%) \
+  /// #pill("env", "prod", secondary: 80%) \
   /// #pill("env", "prod", secondary: rgb("#ffd166"))
   /// ```
   /// -> color | ratio
@@ -67,7 +68,7 @@
   /// How far the fill sits below the baseline. You should not normally need
   /// to change this. -> length
   drop: 0.3em,
-) = {
+) = context {
   let left-colour = primary
   let right-colour = if type(secondary) == color {
     secondary
@@ -75,44 +76,82 @@
     primary.lighten(secondary)
   }
 
-  let top = height - drop
-  let r = height * radius
-  let bite = r / 1.85
-  let edges = (top-edge: top, bottom-edge: -drop)
+  // Convert to absolute lengths now. The caps use a different font size, so
+  // em values would mean something else inside them.
+  // Lots of manual fidgeting was needed to reach these values!
+  let h = height.to-absolute()
+  let d = drop.to-absolute()
+  let r = calc.min(h * radius, h / 2)
+  let t = if outline { 1pt } else { 0pt }
+  let w = calc.max(r, 0.2em.to-absolute())
 
-  let cap(side) = box(
-    baseline: drop,
-    width: if side == "l" { r - bite } else { r },
-    height: height,
-    outset: if side == "l" { (right: bite) } else { (:) },
-    fill: if side == "l" { left-colour } else { right-colour },
-    radius: if side == "l" { (left: r) } else { (right: r) },
-    stroke: if outline {
-      if side == "l" {
-        (left: left-colour, top: left-colour, bottom: left-colour)
-      } else {
-        (right: left-colour, top: left-colour, bottom: left-colour)
-      }
-    } else {
-      none
-    }
-  )
-
-  let stroke = if outline {
-    (stroke: (top: left-colour, bottom: left-colour))
-  } else {
-    none
+  // Invisible character, resized to be exactly `width` wide.
+  // Top and bottom edges are zero so the huge font size doesn't make the line taller.
+  // We need text here and not a box because boxes always allow a line break next to
+  // them, while text follows the normal Unicode rules
+  let blank(char, width) = {
+    let unit = measure(text(size: 10pt, char)).width
+    text(
+      size: if unit > 0pt { 10pt * (width / unit) } else { 10pt },
+      top-edge: 0pt,
+      bottom-edge: 0pt,
+      fill: black.transparentize(100%),
+      char,
+    )
   }
 
-  sym.zws
-  cap("l")
-  highlight(fill: left-colour, ..edges, ..stroke)[
-    #text(_ink(left-colour), hyphenate: true)[#sym.wj#key#sym.wj]
-  ]
+  // The caps are U+2800 (braille blank) with a highlight behind them.
+  // Other options such as U+200B (zero-width space) or U+00A0 (non-breaking space) don't work:
+  // Typst drops them at the end of a line, and sometimes justification stretches some of them.
+  // Transparent fill is used in case the font has no such glyph.
+  let cap-glyph = blank("\u{2800}", w)
 
-  highlight(fill: right-colour, ..edges, ..stroke)[
-    #text(_ink(right-colour), hyphenate: true)[#sym.wj~#value#sym.wj]
-  ]
-  cap("r")
-  sym.zws
+  // Padding around the key/value seam. U+202F is used because
+  // U+00A0 gets stretched in justified text.
+  let pad = blank("\u{202F}", 0.2em.to-absolute())
+
+  // The rounded end is drawn in a tiling used as the highlight fill.
+  // highlight's own radius gets clamped to half the width.
+  // The rect is wider than the tile so its inner side gets cut off flat.
+  let cap(side, fill) = {
+    let shape = rect(
+      width: w + 2 * r + t,
+      height: h - t,
+      radius: if side == "l" { (left: calc.max(r - t / 2, 0pt)) } else { (right: calc.max(r - t / 2, 0pt)) },
+      fill: fill,
+      stroke: if outline { t + left-colour } else { none },
+    )
+    let dx = if side == "l" { t / 2 } else { w - t / 2 - (w + 2 * r + t) }
+    let tile = tiling(
+      size: (w, h),
+      spacing: (h, h),
+      relative: "self",
+
+      box(
+        width: w,
+        height: h,
+        clip: true, // Clip here ourselves: some PDF viewers don't clip tiles,
+                    // and the overflow showed up as a thin line next to the cap
+                    // usually to the left of the left cap.
+        place(dx: dx, dy: t / 2, shape)
+      ),
+    )
+    highlight(fill: tile, top-edge: h - d, bottom-edge: -d, cap-glyph)
+  }
+
+  // Edges move in by half the stroke so the outline lines up with the caps.
+  // The small extent avoids thin gaps between the parts and should work in most situations.
+  let middle(fill, body) = highlight(
+    fill: fill,
+    top-edge: h - d - t / 2,
+    bottom-edge: -d + t / 2,
+    extent: 0.3pt,
+    stroke: if outline { (top: t + left-colour, bottom: t + left-colour) } else { none },
+    text(_ink(fill), hyphenate: true, body),
+  )
+
+  cap("l", left-colour)
+  middle(left-colour, [#sym.wj#key#pad])
+  middle(right-colour, [#pad#value#sym.wj])
+  cap("r", right-colour)
 }
