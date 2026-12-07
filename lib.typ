@@ -68,22 +68,18 @@
   /// How far the fill sits below the baseline. You should not normally need
   /// to change this. -> length
   drop: 0.3em,
-) = context {
+) = {
   let left-colour = primary
   let right-colour = if type(secondary) == color {
     secondary
   } else {
     primary.lighten(secondary)
   }
-
-  // Convert to absolute lengths now. The caps use a different font size, so
-  // em values would mean something else inside them.
-  // Lots of manual fidgeting was needed to reach these values!
-  let h = height.to-absolute()
-  let d = drop.to-absolute()
-  let r = calc.min(h * radius, h / 2)
   let t = if outline { 1pt } else { 0pt }
-  let w = calc.max(r, 0.2em.to-absolute())
+
+  // Only the caps are wrapped in `context` (they need measure() and absolute
+  // lengths). The key and value must stay outside it: context content has no
+  // plain text, so a pill inside a heading would vanish from PDF bookmarks.
 
   // Invisible character, resized to be exactly `width` wide.
   // Top and bottom edges are zero so the huge font size doesn't make the line taller.
@@ -100,20 +96,24 @@
     )
   }
 
-  // The caps are U+2800 (braille blank) with a highlight behind them.
-  // Other options such as U+200B (zero-width space) or U+00A0 (non-breaking space) don't work:
-  // Typst drops them at the end of a line, and sometimes justification stretches some of them.
-  // Transparent fill is used in case the font has no such glyph.
-  let cap-glyph = blank("\u{2800}", w)
-
-  // Padding around the key/value seam. U+202F is used because
-  // U+00A0 gets stretched in justified text.
-  let pad = blank("\u{202F}", 0.2em.to-absolute())
-
   // The rounded end is drawn in a tiling used as the highlight fill.
   // highlight's own radius gets clamped to half the width.
   // The rect is wider than the tile so its inner side gets cut off flat.
-  let cap(side, fill) = {
+  let cap(side, fill) = context {
+    // Convert to absolute lengths now. The caps use a different font size, so
+    // em values would mean something else inside them.
+    // Lots of manual fidgeting was needed to reach these values!
+    let h = height.to-absolute()
+    let d = drop.to-absolute()
+    let r = calc.min(h * radius, h / 2)
+    let w = calc.max(r, 0.2em.to-absolute())
+
+    // The caps are U+2800 (braille blank) with a highlight behind them.
+    // Other options such as U+200B (zero-width space) or U+00A0 (non-breaking space) don't work:
+    // Typst drops them at the end of a line, and sometimes justification stretches some of them.
+    // Transparent fill is used in case the font has no such glyph.
+    let cap-glyph = blank("\u{2800}", w)
+
     let shape = rect(
       width: w + 2 * r + t,
       height: h - t,
@@ -139,12 +139,18 @@
     highlight(fill: tile, top-edge: h - d, bottom-edge: -d, cap-glyph)
   }
 
+  // Padding around the key/value seam: a plain U+202F at the body size, so it
+  // shows up as a space in plain text (bookmarks). U+00A0 isn't used because
+  // it gets stretched in justified text.
+  let pad = "\u{202F}"
+
   // Edges move in by half the stroke so the outline lines up with the caps.
+  // em is fine here: the middle uses the surrounding font size.
   // The small extent avoids thin gaps between the parts and should work in most situations.
   let middle(fill, body) = highlight(
     fill: fill,
-    top-edge: h - d - t / 2,
-    bottom-edge: -d + t / 2,
+    top-edge: height - drop - t / 2,
+    bottom-edge: -drop + t / 2,
     extent: 0.3pt,
     stroke: if outline { (top: t + left-colour, bottom: t + left-colour) } else { none },
     text(_ink(fill), hyphenate: true, body),

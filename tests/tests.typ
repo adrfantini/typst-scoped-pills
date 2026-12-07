@@ -60,6 +60,11 @@
   let plain = measure(par[Ag]).height
   let with-pill = measure(par[Ag #pill("k", "v")]).height
   assert(with-pill - plain < 0.5em.to-absolute(), message: "pill makes the line taller")
+  // Key and value must not be inside a context block, or they disappear from
+  // plain text (PDF bookmarks of headings). Check the content tree directly.
+  let tree = repr(pill("KEYTEXT", "VALUETEXT"))
+  assert(tree.contains("KEYTEXT") and tree.contains("VALUETEXT"),
+    message: "key/value hidden inside context: lost from bookmarks")
   [All asserts OK.]
 }
 
@@ -284,3 +289,11 @@ sticks out, that's fine.]
 #for (h, d) in ((1.0em, 0.25em), (1.15em, 0.3em), (1.4em, 0.4em), (1.6em, 0.5em), (14pt, 4pt)) [
   height #repr(h), drop #repr(d): text #pill("k", "value", height: h, drop: d) text \
 ]
+
+= Headings with #pill("pill", "in heading")
+
+#expect[The PDF bookmark for this section (and the one above) reads "pill in
+heading", not just "Headings with". Check with a PDF viewer's sidebar, or
+`qpdf --json tests/tests.pdf | grep in.heading`.]
+
+== Subsection #pill("CM", "P(V) limit") trailing text
