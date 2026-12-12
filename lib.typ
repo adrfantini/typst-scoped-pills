@@ -14,6 +14,20 @@
 // Private helper: picks black or white text for legibility on a given background.
 #let _ink(bg) = if _lum(bg) > 0.55 { black } else { white }
 
+// Private helper: best-effort plain text of some content.
+#let _plain(it) = {
+  if it == none { "" }
+  else if type(it) == str { it }
+  else if type(it) == symbol { str(it) }
+  else if type(it) != content { "" }
+  else if it.has("text") { it.text }
+  else if it.has("children") { it.children.map(_plain).join() }
+  else if it.has("body") { _plain(it.body) }
+  else if it.has("child") { _plain(it.child) } // styled content, e.g. text(size: ..)[..]
+  else if it == [ ] { " " }
+  else { "" }
+}
+
 /// Creates a bi-colored pill (key and value).
 ///
 /// `key` and `value` are positional; everything else (`primary`, `secondary`,
@@ -69,17 +83,32 @@
   /// to change this. -> length
   drop: 0.3em,
 ) = {
+  // The pill is drawn inside `context`, which has no plain text, so a pill in a
+  // heading would vanish from PDF bookmarks. This hidden copy of the text puts
+  // it back. It is inline text at size 0, not a box: it takes no space and adds
+  // no line-break opportunities (spaces become U+202F for the same reason).
+  // It is a plain string, so labels, footnotes etc. are not duplicated.
+  hide(text(
+    size: 0pt,
+    hyphenate: false,
+    (_plain(key) + " " + _plain(value)).replace(regex("\\s+"), "\u{202F}"),
+  ))
+  context {
   let left-colour = primary
   let right-colour = if type(secondary) == color {
     secondary
   } else {
     primary.lighten(secondary)
   }
-  let t = if outline { 1pt } else { 0pt }
 
-  // Only the caps are wrapped in `context` (they need measure() and absolute
-  // lengths). The key and value must stay outside it: context content has no
-  // plain text, so a pill inside a heading would vanish from PDF bookmarks.
+  // Convert to absolute lengths now. The caps use a different font size, so
+  // em values would mean something else inside them.
+  // Lots of manual fidgeting was needed to reach these values!
+  let h = height.to-absolute()
+  let d = drop.to-absolute()
+  let r = calc.min(h * radius, h / 2)
+  let t = if outline { 1pt } else { 0pt }
+  let w = calc.max(r, 0.2em.to-absolute())
 
   // Invisible character, resized to be exactly `width` wide.
   // Top and bottom edges are zero so the huge font size doesn't make the line taller.
@@ -96,24 +125,20 @@
     )
   }
 
+  // The caps are U+2800 (braille blank) with a highlight behind them.
+  // Other options such as U+200B (zero-width space) or U+00A0 (non-breaking space) don't work:
+  // Typst drops them at the end of a line, and sometimes justification stretches some of them.
+  // Transparent fill is used in case the font has no such glyph.
+  let cap-glyph = blank("\u{2800}", w)
+
+  // Padding around the key/value seam. U+202F is used because
+  // U+00A0 gets stretched in justified text.
+  let pad = blank("\u{202F}", 0.2em.to-absolute())
+
   // The rounded end is drawn in a tiling used as the highlight fill.
   // highlight's own radius gets clamped to half the width.
   // The rect is wider than the tile so its inner side gets cut off flat.
-  let cap(side, fill) = context {
-    // Convert to absolute lengths now. The caps use a different font size, so
-    // em values would mean something else inside them.
-    // Lots of manual fidgeting was needed to reach these values!
-    let h = height.to-absolute()
-    let d = drop.to-absolute()
-    let r = calc.min(h * radius, h / 2)
-    let w = calc.max(r, 0.2em.to-absolute())
-
-    // The caps are U+2800 (braille blank) with a highlight behind them.
-    // Other options such as U+200B (zero-width space) or U+00A0 (non-breaking space) don't work:
-    // Typst drops them at the end of a line, and sometimes justification stretches some of them.
-    // Transparent fill is used in case the font has no such glyph.
-    let cap-glyph = blank("\u{2800}", w)
-
+  let cap(side, fill) = {
     let shape = rect(
       width: w + 2 * r + t,
       height: h - t,
@@ -139,18 +164,12 @@
     highlight(fill: tile, top-edge: h - d, bottom-edge: -d, cap-glyph)
   }
 
-  // Padding around the key/value seam: a plain U+202F at the body size, so it
-  // shows up as a space in plain text (bookmarks). U+00A0 isn't used because
-  // it gets stretched in justified text.
-  let pad = "\u{202F}"
-
   // Edges move in by half the stroke so the outline lines up with the caps.
-  // em is fine here: the middle uses the surrounding font size.
   // The small extent avoids thin gaps between the parts and should work in most situations.
   let middle(fill, body) = highlight(
     fill: fill,
-    top-edge: height - drop - t / 2,
-    bottom-edge: -drop + t / 2,
+    top-edge: h - d - t / 2,
+    bottom-edge: -d + t / 2,
     extent: 0.3pt,
     stroke: if outline { (top: t + left-colour, bottom: t + left-colour) } else { none },
     text(_ink(fill), hyphenate: true, body),
@@ -160,4 +179,6 @@
   middle(left-colour, [#sym.wj#key#pad])
   middle(right-colour, [#pad#value#sym.wj])
   cap("r", right-colour)
+}
+  }
 }

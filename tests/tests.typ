@@ -4,6 +4,7 @@
 //
 // The asserts at the top break the build if something basic is wrong.
 // For the rest, look at the PDF: each section says what it should look like.
+// PDF bookmarks are checked separately: python3 tests/bookmarks.py
 
 #import "../lib.typ": pill
 
@@ -60,11 +61,15 @@
   let plain = measure(par[Ag]).height
   let with-pill = measure(par[Ag #pill("k", "v")]).height
   assert(with-pill - plain < 0.5em.to-absolute(), message: "pill makes the line taller")
-  // Key and value must not be inside a context block, or they disappear from
-  // plain text (PDF bookmarks of headings). Check the content tree directly.
+  // The pill is drawn in a context block, which has no plain text. A hidden
+  // plain-text copy outside it keeps headings' PDF bookmarks complete.
   let tree = repr(pill("KEYTEXT", "VALUETEXT"))
   assert(tree.contains("KEYTEXT") and tree.contains("VALUETEXT"),
     message: "key/value hidden inside context: lost from bookmarks")
+  // Same with nested markup: strong around raw.
+  let tree = repr(pill([*#raw("RAWTEXT")*], "OTHERTEXT"))
+  assert(tree.contains("RAWTEXT") and tree.contains("OTHERTEXT"),
+    message: "strong raw key lost from bookmarks")
   [All asserts OK.]
 }
 
@@ -290,6 +295,26 @@ sticks out, that's fine.]
   height #repr(h), drop #repr(d): text #pill("k", "value", height: h, drop: d) text \
 ]
 
+= Mixed styling
+
+#expect[Every pill has the same height and edges as a plain one, whatever the
+size or font of the text inside: the band must not shrink or grow with it.]
+
+#let styles = (
+  ("plain", [key], [value]),
+  ("smallcaps", smallcaps[Key], [value]),
+  ("raw", raw("key"), [value]),
+  ("mono font", text(font: "DejaVu Sans Mono")[key], [value]),
+  ("smaller value", [key], text(size: 0.8em)[small]),
+  ("bigger key", [key #text(size: 1.3em)[big]], [value]),
+  ("strong / emph", strong[KEY], emph[value]),
+  ("strong raw", [*#raw("some-text")*], "some-other-text"),
+)
+#for (name, k, v) in styles [
+  #name: text #pill(k, v) text #pill(k, v, radius: 100%) text \
+]
+#frame(4cm)[Breaking: #pill(raw("raw key"), text(size: 0.8em)[a smaller value that wraps])]
+
 = Headings with #pill("pill", "in heading")
 
 #expect[The PDF bookmark for this section (and the one above) reads "pill in
@@ -297,3 +322,5 @@ heading", not just "Headings with". Check with a PDF viewer's sidebar, or
 `qpdf --json tests/tests.pdf | grep in.heading`.]
 
 == Subsection #pill("CM", "P(V) limit") trailing text
+
+== Strong raw #pill([*#raw("some-text")*], "some-other-text") trailing text

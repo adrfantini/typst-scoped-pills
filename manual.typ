@@ -1,6 +1,6 @@
-// Before 0.2.1 is published, build with a local package path, e.g.
+// Before 0.2.2 is published, build with a local package path, e.g.
 //   typst compile manual.typ --package-path ../typst-packages/packages
-#import "@preview/pillole:0.2.1": pill
+#import "@preview/pillole:0.2.2": pill
 #import "@preview/tidy:0.4.3"
 
 #show link: underline
@@ -33,7 +33,7 @@ Import the package and call `pill`, the only exported function:
   )
 
   ```typ
-  #import "@preview/pillole:0.2.1": pill
+  #import "@preview/pillole:0.2.2": pill
 
   A #pill("priority")[critical] item should be done first.
 

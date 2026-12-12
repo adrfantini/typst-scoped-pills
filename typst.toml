@@ -1,6 +1,6 @@
 [package]
 name = "pillole"
-version = "0.2.1"
+version = "0.2.2"
 entrypoint = "lib.typ"
 authors = ["Adriano Fantini <@adrfantini>"]
 license = "MIT"
